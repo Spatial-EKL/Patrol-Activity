@@ -16,6 +16,7 @@ select,button{font:inherit;padding:4px 6px;border-radius:6px;border:1px solid va
 .r{display:flex;align-items:center;gap:6px;padding:2px 0}.r i{width:11px;height:11px;border-radius:50%;display:inline-block}.r em{margin-left:auto;font-style:normal;font-weight:600}
 .err{color:#c62828;font-size:12px}.leaflet-container{font:inherit}
 @media (max-width:640px){#p{width:calc(100% - 20px);max-height:38%}}
+.mk{width:26px;height:26px;border-radius:50%;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font-size:14px;line-height:1;box-shadow:0 1px 4px #0006;box-sizing:border-box}.mk.sm{width:18px;height:18px;font-size:10px;border-width:1px;flex:none}.mk.sm svg{width:11px;height:11px}
 </style></head><body><div id="app">
 <header><b>🌿 Peta Patroli PT EKL</b>
 <label>Tahun <select id="fy"><option value="">Semua</option></select></label>
@@ -34,6 +35,11 @@ const $=i=>document.getElementById(i),MO=['Januari','Februari','Maret','April','
 const K={plang:['#1e88e5','Plang/pal'],flora:['#43a047','Flora'],satwa:['#8e24aa','Satwa'],hhbk:['#ffb300','HHBK'],pelanggaran:['#e53935','Pelanggaran']};
 const UC={U1:'#0b7a43',U3:'#d9660d','?':'#777'},esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 MO.forEach((n,i)=>$('fm').add(new Option(n,i+1)));
+
+const PLG='<svg width="16" height="16" viewBox="0 0 16 16"><rect x="7.2" y="6" width="1.6" height="9" fill="#fff"/><rect x="2" y="1.5" width="12" height="6" rx="1" fill="#fff"/></svg>';
+const DEF={plang:PLG,flora:'🌿',satwa:'🐾',hhbk:'🍯',pelanggaran:'⚠️'};
+const SAT=[[/monyet|macaca|bekantan|nasalis|lutung/i,'🐒'],[/buaya|crocodyl/i,'🐊'],[/ular|piton|sanca|kobra|naja|boiga/i,'🐍'],[/biawak|kadal|varanus/i,'🦎'],[/babi/i,'🐗'],[/rusa/i,'🦌'],[/beruang/i,'🐻'],[/berang/i,'🦦'],[/elang|burung|pekaka|cekakak|raja udang|kangkareng|enggang|bangau|kuntul|kacer|layang|sikatan|pelatuk|tekukur|wiwik|kipasan|ciung|madu bakau|hantu|punai|pergam|betet/i,'🐦']];
+const ico=o=>{const l=String(o.l||'');let g=DEF[o.k];if(o.k==='satwa')g=(SAT.find(([r])=>r.test(l))||[0,'🐾'])[1];if(o.k==='hhbk')g=/jamur/i.test(l)?'🍄':/buah|durian|rambutan|manggis/i.test(l)?'🍎':'🍯';return L.divIcon({className:'',html:`<div class="mk" style="background:${K[o.k][0]}">${g}</div>`,iconSize:[26,26],iconAnchor:[13,13],popupAnchor:[0,-12]})};
 const map=L.map('m',{preferCanvas:true,zoomSnap:.25});
 const BM={'OpenStreetMap':L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}),
 'Satelit (Esri)':L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Esri World Imagery'}),
@@ -51,7 +57,7 @@ async function sheets(){const R=await Promise.all([1,2,3,4,5,6].map(gv));PAT=[];
  R.forEach((rows,i)=>{const n=i+1;rows.forEach(r=>{const d=pd(r.Tgl_Patroli);if(!d)return;const pk=String(r.Id_Petak||'');let u=String(r.Unit_Kerja||'').trim();
   if(u!=='U1'&&u!=='U3')u=PUN[pk.toUpperCase().replace(/\s/g,'')]||'?';VIS.push({d,u,p:pk});
   if(n===1)PAT.push({d,u,p:pk});else{const c=xy(r.X,r.Y),f=FD[n];if(c)pts.push({k:f.k,d,u,x:c[0],y:c[1],l:f.l(r)||'-',j:f.j?r[f.j]:null,p:pk})}})});
- PT=pts.map(o=>({o,l:L.circleMarker([o.y,o.x],{radius:4.5,color:'#fff',weight:.8,fillColor:K[o.k][0],fillOpacity:.95}).bindPopup(()=>`<b>${esc(o.l)}</b><br>${K[o.k][1]} · ${o.d}<br>Unit ${o.u.replace('U','')}${o.p?' · Petak '+esc(o.p):''}${o.j?'<br>Jumlah: '+esc(o.j):''}`)}))}
+ PT=pts.map(o=>({o,l:L.marker([o.y,o.x],{icon:ico(o)}).bindTooltip(esc(o.l),{direction:'top',offset:[0,-10]}).bindPopup(()=>`<b>${esc(o.l)}</b><br>${K[o.k][1]} · ${o.d}<br>Unit ${o.u.replace('U','')}${o.p?' · Petak '+esc(o.p):''}${o.j?'<br>Jumlah: '+esc(o.j):''}`)}))}
 const ST=c=>({U1:'#2fa84f',U3:'#f2992e',B:'#a64ac9','?':'#4aa3c7'}[c]);
 function opts(){const all=[...PAT,...VIS,...PT.map(x=>x.o)].map(o=>o.d),ys=[...new Set(all.map(d=>d.slice(0,4)))].sort(),rs=[...new Set(all.map(rc))].sort();
  const fill=(id,list,lab)=>{const s=$(id),v=s.value;s.length=1;list.forEach(x=>s.add(new Option(lab?lab(x):x,x)));s.value=v};fill('fy',ys);fill('fr',rs,x=>'RC '+x)}
@@ -65,7 +71,7 @@ function f(){const y=$('fy').value,r=$('fr').value,m=$('fm').value,u=$('fu').val
  <h4>Lapisan</h4>${lay('areal','#7a8a80','Areal kerja')}${lay('petak','#2fa84f','Petak (status kunjungan)')}${lay('trk','#d9660d','Tracking patroli')}${Object.keys(K).map(k=>lay(k,K[k][0],K[k][1],cnt[k]||0)).join('')}
  <h4>Legenda petak</h4><div class="r"><i style="background:#2fa84f"></i>Tim Sui Kubu</div><div class="r"><i style="background:#f2992e"></i>Tim Sui Haur</div><div class="r"><i style="background:#a64ac9"></i>Dua tim</div><div class="r"><i style="background:#4aa3c7"></i>Unit tak tercatat</div><div style="font-size:11px;color:var(--mu);margin-top:4px">Dikunjungi = ada catatan patroli atau titik temuan di petak itu.</div>`+(window.ERR?`<p class="err">${esc(window.ERR)}</p>`:'');
  document.querySelectorAll('#p input').forEach(i=>i.onchange=()=>{i.checked?map.addLayer(G[i.dataset.k]):map.removeLayer(G[i.dataset.k])})}
-const lay=(k,c,t,n)=>`<label class="r"><input type="checkbox" data-k="${k}" ${map.hasLayer(G[k])?'checked':''}><i style="background:${c}"></i>${t}${n!=null?`<em>${n}</em>`:''}</label>`;
+const lay=(k,c,t,n)=>`<label class="r"><input type="checkbox" data-k="${k}" ${map.hasLayer(G[k])?'checked':''}>${DEF[k]?`<span class="mk sm" style="background:${c}">${DEF[k]}</span>`:`<i style="background:${c}"></i>`}${t}${n!=null?`<em>${n}</em>`:''}</label>`;
 function z(){const u=$('fu').value;map.fitBounds(u?AB[u==='U1'?'I':'III'].getBounds():L.featureGroup([AB.I,AB.III]).getBounds(),{padding:[20,20]})}
 async function muat(){window.ERR='';$('st').textContent='memuat…';try{await sheets();$('st').textContent='Data Spreadsheet: '+new Date().toLocaleTimeString('id',{hour:'2-digit',minute:'2-digit'})}catch(e){window.ERR='Gagal membaca Spreadsheet ('+e.message+'). Pastikan file rekap dibagikan "Siapa saja yang memiliki link: Pelihat". Yang tampil hanya petak dan tracking.';$('st').textContent='data Spreadsheet gagal dimuat'}opts();f()}
 (async()=>{const [pj,tj]=await Promise.all([fetch('data/petak.json').then(r=>r.json()),fetch('data/tracks.json').then(r=>r.json())]);P=pj;
