@@ -1,0 +1,82 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Peta Patroli PT EKL</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<style>
+:root{--bg:#eef3ee;--pn:#fff;--tx:#1d2b22;--mu:#5d6d63;--bd:#cfd9d1;--hd:#125e4f}
+@media (prefers-color-scheme:dark){:root{--bg:#10181a;--pn:#1b2629;--tx:#e6efe9;--mu:#9db0a5;--bd:#33433f;--hd:#0c3d33}}
+html,body{height:100%;margin:0;font:14px system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--tx);background:var(--bg)}
+#app{display:flex;flex-direction:column;height:100%}
+header{background:var(--hd);color:#fff;padding:8px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+header b{font-size:15px;margin-right:auto}header label{font-size:12px;display:flex;gap:4px;align-items:center}header small{opacity:.8;font-size:11px}
+select,button{font:inherit;padding:4px 6px;border-radius:6px;border:1px solid var(--bd);background:var(--pn);color:var(--tx)}
+#w{position:relative;flex:1;min-height:0}#m{position:absolute;inset:0}
+#p{position:absolute;z-index:1000;top:10px;left:10px;width:230px;max-height:calc(100% - 20px);overflow:auto;background:var(--pn);border:1px solid var(--bd);border-radius:10px;padding:10px;box-shadow:0 2px 10px #0003}
+#p h4{margin:8px 0 4px;font-size:12px;color:var(--mu);text-transform:uppercase}#p h4:first-child{margin-top:0}
+.k{display:grid;grid-template-columns:1fr 1fr;gap:6px}.k div{background:var(--bg);border-radius:8px;padding:6px;text-align:center}.k b{display:block;font-size:18px}.k span{font-size:11px;color:var(--mu)}
+.r{display:flex;align-items:center;gap:6px;padding:2px 0}.r i{width:11px;height:11px;border-radius:50%;display:inline-block}.r em{margin-left:auto;font-style:normal;font-weight:600}
+.err{color:#c62828;font-size:12px}.leaflet-container{font:inherit}
+@media (max-width:640px){#p{width:calc(100% - 20px);max-height:38%}}
+.mk{width:26px;height:26px;border-radius:50%;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font-size:14px;line-height:1;box-shadow:0 1px 4px #0006;box-sizing:border-box}.mk.sm{width:18px;height:18px;font-size:10px;border-width:1px;flex:none}.mk.sm svg{width:11px;height:11px}
+</style></head><body><div id="app">
+<header><b>🌿 Peta Patroli PT EKL</b>
+<label>Tahun <select id="fy"><option value="">Semua</option></select></label>
+<label>Tahun RC <select id="fr"><option value="">Semua</option></select></label>
+<label>Bulan <select id="fm"><option value="">Semua</option></select></label>
+<label>Unit <select id="fu"><option value="">Semua</option><option value="U1">I Sui Kubu</option><option value="U3">III Sui Haur</option></select></label>
+<button id="ft">Zoom ke areal</button><button id="fx">↻ Muat ulang data</button><small id="st"></small></header>
+<div id="w"><div id="m"></div><div id="p">Memuat data…</div></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script>
+// ===== PENGATURAN (ubah di sini bila perlu) =====
+const CFG={SHEET_ID:'19fF-dA-OIy9uOBXwIiY3VOrdDC1kRQJe62K04-GG3Aw',GID:{1:1,2:2,3:3,4:4,5:5,6:6},MUAT_ULANG_MENIT:10};
+// =================================================
+const $=i=>document.getElementById(i),MO=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+const K={plang:['#1e88e5','Plang/pal'],flora:['#43a047','Flora'],satwa:['#8e24aa','Satwa'],hhbk:['#ffb300','HHBK'],pelanggaran:['#e53935','Pelanggaran']};
+const UC={U1:'#0b7a43',U3:'#d9660d','?':'#777'},esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+MO.forEach((n,i)=>$('fm').add(new Option(n,i+1)));
+
+const PLG='<svg width="16" height="16" viewBox="0 0 16 16"><rect x="7.2" y="6" width="1.6" height="9" fill="#fff"/><rect x="2" y="1.5" width="12" height="6" rx="1" fill="#fff"/></svg>';
+const DEF={plang:PLG,flora:'🌿',satwa:'🐾',hhbk:'🍯',pelanggaran:'⚠️'};
+const SAT=[[/monyet|macaca|bekantan|nasalis|lutung/i,'🐒'],[/buaya|crocodyl/i,'🐊'],[/ular|piton|sanca|kobra|naja|boiga/i,'🐍'],[/biawak|kadal|varanus/i,'🦎'],[/babi/i,'🐗'],[/rusa/i,'🦌'],[/beruang/i,'🐻'],[/berang/i,'🦦'],[/elang|burung|pekaka|cekakak|raja udang|kangkareng|enggang|bangau|kuntul|kacer|layang|sikatan|pelatuk|tekukur|wiwik|kipasan|ciung|madu bakau|hantu|punai|pergam|betet/i,'🐦']];
+const ico=o=>{const l=String(o.l||'');let g=DEF[o.k];if(o.k==='satwa')g=(SAT.find(([r])=>r.test(l))||[0,'🐾'])[1];if(o.k==='hhbk')g=/jamur/i.test(l)?'🍄':/buah|durian|rambutan|manggis/i.test(l)?'🍎':'🍯';return L.divIcon({className:'',html:`<div class="mk" style="background:${K[o.k][0]}">${g}</div>`,iconSize:[26,26],iconAnchor:[13,13],popupAnchor:[0,-12]})};
+const map=L.map('m',{preferCanvas:true,zoomSnap:.25});
+const BM={'OpenStreetMap':L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}),
+'Satelit (Esri)':L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Esri World Imagery'}),
+'Topografi':L.tileLayer('https://tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,attribution:'© OpenTopoMap'})};
+BM.OpenStreetMap.addTo(map);L.control.layers(BM,null,{position:'topright'}).addTo(map);
+const G={areal:L.layerGroup().addTo(map),petak:L.layerGroup().addTo(map),trk:L.layerGroup().addTo(map),...Object.fromEntries(Object.keys(K).map(k=>[k,L.layerGroup().addTo(map)]))};
+const FD={2:{k:'plang',l:r=>`${r.Kode_Plang||r.Kode_PalBts||''} · ${r.Kond_Akh||''}`},3:{k:'flora',l:r=>r.Nama_Standar||r.Jns_Flora,j:'Σ_Flora'},4:{k:'satwa',l:r=>r.Nama_Standar||r.Jns_Satwa,j:'Σ_Stwa'},5:{k:'hhbk',l:r=>r.Jns_HHBK,j:'Σ_HHBK'},6:{k:'pelanggaran',l:r=>r.Aktivitas_Ilegal,j:'Jumlah'}};
+const hari=()=>new Date().toISOString().slice(0,10),rc=d=>+d.slice(0,4)-2023+(+d.slice(5,7)>=9?1:0);
+const pd=s=>{const m=/(\d{1,2})\/+(\d{1,2})\/(\d{4})/.exec(String(s||''));if(!m)return null;const y=+m[3];if(y<2025)return null;const d=`${y}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;return d>hari()?null:d};
+const fl=v=>parseFloat(String(v??'').trim().replace(/,$/,'').replace(',','.'));
+const xy=(x,y)=>{const a=fl(x),b0=fl(y);if(isNaN(a)||isNaN(b0))return null;const b=b0>0&&b0<1.1?-b0:b0;return a>109.2&&a<109.9&&b>-1.1&&b<-0.4?[a,b]:null};
+let P,TL=[],PL={},AB={},PAT=[],VIS=[],PT=[],PUN={};
+const gv=n=>fetch(`https://docs.google.com/spreadsheets/d/${CFG.SHEET_ID}/gviz/tq?tqx=out:csv&headers=1&gid=${CFG.GID[n]}`).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.text()}).then(t=>Papa.parse(t,{header:true,skipEmptyLines:true}).data);
+async function sheets(){const R=await Promise.all([1,2,3,4,5,6].map(gv));PAT=[];VIS=[];const pts=[];
+ R.forEach((rows,i)=>{const n=i+1;rows.forEach(r=>{const d=pd(r.Tgl_Patroli);if(!d)return;const pk=String(r.Id_Petak||'');let u=String(r.Unit_Kerja||'').trim();
+  if(u!=='U1'&&u!=='U3')u=PUN[pk.toUpperCase().replace(/\s/g,'')]||'?';VIS.push({d,u,p:pk});
+  if(n===1)PAT.push({d,u,p:pk});else{const c=xy(r.X,r.Y),f=FD[n];if(c)pts.push({k:f.k,d,u,x:c[0],y:c[1],l:f.l(r)||'-',j:f.j?r[f.j]:null,p:pk})}})});
+ PT=pts.map(o=>({o,l:L.marker([o.y,o.x],{icon:ico(o)}).bindTooltip(esc(o.l),{direction:'top',offset:[0,-10]}).bindPopup(()=>`<b>${esc(o.l)}</b><br>${K[o.k][1]} · ${o.d}<br>Unit ${o.u.replace('U','')}${o.p?' · Petak '+esc(o.p):''}${o.j?'<br>Jumlah: '+esc(o.j):''}`)}))}
+const ST=c=>({U1:'#2fa84f',U3:'#f2992e',B:'#a64ac9','?':'#4aa3c7'}[c]);
+function opts(){const all=[...PAT,...VIS,...PT.map(x=>x.o)].map(o=>o.d),ys=[...new Set(all.map(d=>d.slice(0,4)))].sort(),rs=[...new Set(all.map(rc))].sort();
+ const fill=(id,list,lab)=>{const s=$(id),v=s.value;s.length=1;list.forEach(x=>s.add(new Option(lab?lab(x):x,x)));s.value=v};fill('fy',ys);fill('fr',rs,x=>'RC '+x)}
+function f(){const y=$('fy').value,r=$('fr').value,m=$('fm').value,u=$('fu').value,ok=o=>(!y||o.d.slice(0,4)===y)&&(!r||rc(o.d)==r)&&(!m||+o.d.slice(5,7)===+m)&&(!u||o.u===u);
+ const vis={};VIS.filter(ok).forEach(p=>p.p.toUpperCase().replace(/\s/g,'').split(/[,;&\/+]/).forEach(x=>{if(x&&x!=='BZ')(vis[x]=vis[x]||new Set()).add(p.u)}));
+ let n=0;for(const id in PL){const s=vis[id],a=s?[...s].filter(x=>x!=='?'):[],c=s?(a.length>1?'B':a[0]||'?'):null;if(c)n++;PL[id].forEach(l=>{l.setStyle(c?{fillColor:ST(c),fillOpacity:.6,color:ST(c),weight:1.2}:{fillOpacity:.03,color:'#8a9a90',weight:.8});l.unbindTooltip().bindTooltip(id+(s?' · dikunjungi '+(a.length?a.map(x=>x.replace('U','Unit ')).join(' & '):'(unit tak tercatat)'):' · belum dikunjungi'),{sticky:true})})}
+ G.trk.clearLayers();let km=0,nt=0;TL.forEach(t=>{if(ok(t.o)){t.l.addTo(G.trk);km+=t.o.km;nt++}});
+ const cnt={};Object.keys(K).forEach(k=>G[k].clearLayers());PT.forEach(p=>{if(ok(p.o)){p.l.addTo(G[p.o.k]);cnt[p.o.k]=(cnt[p.o.k]||0)+1}});
+ const np=PAT.filter(ok).length,tot=Object.keys(PL).length;
+ $('p').innerHTML=`<h4>Ringkasan</h4><div class="k"><div><b>${np}</b><span>Patroli</span></div><div><b>${nt}</b><span>Jalur tracking</span></div><div><b>${km.toLocaleString('id',{maximumFractionDigits:0})}</b><span>Km tracking</span></div><div><b>${n}/${tot}</b><span>Petak dikunjungi</span></div></div>
+ <h4>Lapisan</h4>${lay('areal','#7a8a80','Areal kerja')}${lay('petak','#2fa84f','Petak (status kunjungan)')}${lay('trk','#d9660d','Tracking patroli')}${Object.keys(K).map(k=>lay(k,K[k][0],K[k][1],cnt[k]||0)).join('')}
+ <h4>Legenda petak</h4><div class="r"><i style="background:#2fa84f"></i>Tim Sui Kubu</div><div class="r"><i style="background:#f2992e"></i>Tim Sui Haur</div><div class="r"><i style="background:#a64ac9"></i>Dua tim</div><div class="r"><i style="background:#4aa3c7"></i>Unit tak tercatat</div><div style="font-size:11px;color:var(--mu);margin-top:4px">Dikunjungi = ada catatan patroli atau titik temuan di petak itu.</div>`+(window.ERR?`<p class="err">${esc(window.ERR)}</p>`:'');
+ document.querySelectorAll('#p input').forEach(i=>i.onchange=()=>{i.checked?map.addLayer(G[i.dataset.k]):map.removeLayer(G[i.dataset.k])})}
+const lay=(k,c,t,n)=>`<label class="r"><input type="checkbox" data-k="${k}" ${map.hasLayer(G[k])?'checked':''}>${DEF[k]?`<span class="mk sm" style="background:${c}">${DEF[k]}</span>`:`<i style="background:${c}"></i>`}${t}${n!=null?`<em>${n}</em>`:''}</label>`;
+function z(){const u=$('fu').value;map.fitBounds(u?AB[u==='U1'?'I':'III'].getBounds():L.featureGroup([AB.I,AB.III]).getBounds(),{padding:[20,20]})}
+async function muat(){window.ERR='';$('st').textContent='memuat…';try{await sheets();$('st').textContent='Data Spreadsheet: '+new Date().toLocaleTimeString('id',{hour:'2-digit',minute:'2-digit'})}catch(e){window.ERR='Gagal membaca Spreadsheet ('+e.message+'). Pastikan file rekap dibagikan "Siapa saja yang memiliki link: Pelihat". Yang tampil hanya petak dan tracking.';$('st').textContent='data Spreadsheet gagal dimuat'}opts();f()}
+(async()=>{const [pj,tj]=await Promise.all([fetch('data/petak.json').then(r=>r.json()),fetch('data/tracks.json').then(r=>r.json())]);P=pj;
+ ['I','II','III'].forEach(u=>{AB[u]=L.geoJSON({type:'Feature',geometry:P.areal[u]},{style:{color:'#7a8a80',weight:2,fill:false,dashArray:'6 4'},interactive:false}).addTo(G.areal)});
+ P.petak.forEach(p=>{PUN[p.id]={I:'U1',III:'U3'}[p.u]||'?';const l=L.geoJSON({type:'Feature',geometry:p.g},{style:{color:'#8a9a90',weight:.8,fillOpacity:.05}}).addTo(G.petak);(PL[p.id]=PL[p.id]||[]).push(l)});
+ TL=tj.map(t=>({o:t,l:L.polyline(t.c.map(c=>[c[1],c[0]]),{color:UC[t.u],weight:1.8,opacity:.8,interactive:false})}));
+ ['fy','fr','fm'].forEach(i=>$(i).onchange=f);$('fu').onchange=()=>{f();z()};$('ft').onclick=z;$('fx').onclick=muat;z();await muat();setInterval(muat,CFG.MUAT_ULANG_MENIT*60000)})();
+</script></body></html>
